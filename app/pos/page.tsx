@@ -589,6 +589,32 @@ export default function POSPage() {
 
   const isScanningRef = useRef(false);
 
+  // Recherche active d'un code scanné — essaye jusqu'à 3 sources :
+  // 1) endpoint barcode (cache 10 min), 2) retry une fois (réseau instable),
+  // 3) recherche texte + match EXACT barcode/SKU/packBarcode.
+  // Utilisé quand le dropdown n'a pas encore chargé ses résultats.
+  const findProductByCode = useCallback(async (code: string): Promise<Product | undefined> => {
+    let p = await scanBarcode(code).catch(() => null);
+    if (p) return p;
+    await new Promise((r) => setTimeout(r, 400));
+    p = await scanBarcode(code).catch(() => null);
+    if (p) return p;
+    try {
+      const res = await productsApi.search({ q: code, limit: 50 });
+      const lower = code.toLowerCase();
+      const hit = res.data
+        .map(apiProductToFrontend)
+        .find(
+          (x) =>
+            x.barcode === code ||
+            x.sku.toLowerCase() === lower ||
+            (x.packBarcode && x.packBarcode === code)
+        );
+      if (hit) return hit;
+    } catch { /* réseau toujours down */ }
+    return undefined;
+  }, [scanBarcode]);
+
   const handleSearchSubmit = useCallback(
 
     async (e: React.KeyboardEvent) => {
@@ -617,7 +643,7 @@ export default function POSPage() {
 
       if (!found && useServerSearch) {
 
-        found = await scanBarcode(code) ?? undefined;
+        found = await findProductByCode(code);
 
       }
 
@@ -723,7 +749,7 @@ export default function POSPage() {
 
     },
 
-    [search, products, searchResults, addToCart, useServerSearch, scanBarcode, canCreateProduct, toast, t]
+    [search, products, searchResults, addToCart, useServerSearch, findProductByCode, canCreateProduct, toast, t]
 
   );
 
@@ -742,7 +768,7 @@ export default function POSPage() {
 
       if (useServerSearch) {
 
-        const serverProduct = await scanBarcode(code.trim());
+        const serverProduct = await findProductByCode(code.trim());
 
         if (serverProduct) found = serverProduct;
 
@@ -819,7 +845,7 @@ export default function POSPage() {
 
     },
 
-    [products, searchResults, addToCart, useServerSearch, scanBarcode, canCreateProduct, toast, t]
+    [products, searchResults, addToCart, useServerSearch, findProductByCode, canCreateProduct, toast, t]
 
   );
 
