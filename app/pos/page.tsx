@@ -623,6 +623,21 @@ export default function POSPage() {
 
 
 
+      // 2b. Si l'appel scan a échoué (réseau lent/coupé), retomber sur les
+      // résultats de recherche DÉJÀ affichés — mais seulement sur correspondance
+      // EXACTE barcode/SKU/packBarcode, jamais sur le premier résultat au hasard.
+      if (!found && useServerSearch && searchResults.length > 0) {
+        const lower = code.toLowerCase();
+        found = searchResults.find(
+          (p) =>
+            p.barcode === code ||
+            p.sku.toLowerCase() === lower ||
+            (p.packBarcode && p.packBarcode === code)
+        );
+      }
+
+
+
       // 3. Fallback par nom — UNIQUEMENT si le code tapé ressemble à du texte
       // (pas un barcode). Un barcode scanné est numérique (8-13 chiffres).
       // Si on fallback sur searchResults pour un barcode, on risque d'ajouter
@@ -743,6 +758,19 @@ export default function POSPage() {
 
       }
 
+      // Si l'appel serveur a échoué (réseau lent), retomber sur les résultats
+      // de recherche déjà chargés — correspondance exacte uniquement.
+      if (!found && useServerSearch && searchResults.length > 0) {
+        const c = code.trim();
+        const lower = c.toLowerCase();
+        found = searchResults.find(
+          (p) =>
+            p.barcode === c ||
+            p.sku.toLowerCase() === lower ||
+            (p.packBarcode && p.packBarcode === c)
+        );
+      }
+
 
 
       if (found) {
@@ -791,7 +819,7 @@ export default function POSPage() {
 
     },
 
-    [products, addToCart, useServerSearch, scanBarcode, canCreateProduct, toast, t]
+    [products, searchResults, addToCart, useServerSearch, scanBarcode, canCreateProduct, toast, t]
 
   );
 
