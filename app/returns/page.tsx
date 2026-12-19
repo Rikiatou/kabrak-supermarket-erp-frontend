@@ -38,10 +38,14 @@ export default function ReturnsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [recentReturns, setRecentReturns] = useState<any[]>([]);
 
-  const loadTransactions = useCallback(async () => {
+  const loadTransactions = useCallback(async (term?: string) => {
     setLoading(true);
     try {
-      const res = await transactionsApi.list(1, 20);
+      // Avec un terme: recherche serveur dans TOUTES les ventes (tous caissiers,
+      // toutes dates) — sinon la vente d'hier d'un autre caissier est introuvable
+      const res = term
+        ? await transactionsApi.list(1, 20, undefined, undefined, undefined, term)
+        : await transactionsApi.list(1, 20);
       setTransactions(res.data || []);
     } catch {
       toast("Error loading transactions", "warning");
@@ -64,11 +68,18 @@ export default function ReturnsPage() {
     loadReturns();
   }, [loadTransactions, loadReturns]);
 
-  const filteredTx = transactions.filter((tx) => {
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return tx.transactionNumber?.toLowerCase().includes(s) || tx.id?.toLowerCase().includes(s);
-  });
+  // Recherche serveur avec debounce : des 2 caracteres on interroge l'API,
+  // champ vide = on revient aux 20 dernieres ventes
+  useEffect(() => {
+    const q = search.trim();
+    const timer = setTimeout(() => {
+      if (q.length >= 2) loadTransactions(q);
+      else if (q.length === 0) loadTransactions();
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search, loadTransactions]);
+
+  const filteredTx = transactions;
 
   const selectTransaction = (tx: ApiTransaction) => {
     setSelectedTx(tx);
