@@ -109,8 +109,7 @@ export function reprintTicket(
       <div class="dashed"></div>
       <table>
         <tr><td class="total">TOTAL SALE</td><td class="right total">${tx.total.toLocaleString("fr-CM")}</td></tr>
-        ${tx.storeCreditUsed ? `<tr><td class="small">STORE CREDIT</td><td class="right small">-${tx.storeCreditUsed.toLocaleString("fr-CM")}</td></tr>` : ""}
-        <tr><td class="small">PAID ${methodLabel}</td><td class="right small">${(tx.cashGiven ?? tx.total - (tx.storeCreditUsed || 0)).toLocaleString("fr-CM")}</td></tr>
+        <tr><td class="small">PAID ${methodLabel}</td><td class="right small">${(tx.cashGiven ?? tx.total).toLocaleString("fr-CM")}</td></tr>
         ${tx.change != null && tx.change > 0 ? `<tr><td class="small">CHANGE</td><td class="right small">${tx.change.toLocaleString("fr-CM")}</td></tr>` : ""}
       </table>
       <div class="dashed"></div>
