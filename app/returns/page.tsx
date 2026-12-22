@@ -41,7 +41,7 @@ export default function ReturnsPage() {
   const [selectedTx, setSelectedTx] = useState<ApiTransaction | null>(null);
   const [lines, setLines] = useState<ReturnLine[]>([]);
   const [reason, setReason] = useState("");
-  const [resolution, setResolution] = useState<"refund" | "exchange" | "store_credit">("refund");
+  const [resolution, setResolution] = useState<"refund" | "exchange">("refund");
   const [refundMethod, setRefundMethod] = useState("cash");
   const [clientName, setClientName] = useState("");
   const [note, setNote] = useState("");
@@ -424,8 +424,8 @@ export default function ReturnsPage() {
 
                   <div>
                     <label className="text-xs font-semibold text-[#6b7280] uppercase tracking-wide">Resolution</label>
-                    <div className="grid grid-cols-3 gap-2 mt-1">
-                      {(["refund", "exchange", "store_credit"] as const).map((r) => (
+                    <div className="grid grid-cols-2 gap-2 mt-1">
+                      {(["refund", "exchange"] as const).map((r) => (
                         <button
                           key={r}
                           onClick={() => setResolution(r)}
@@ -435,7 +435,7 @@ export default function ReturnsPage() {
                               : "border-[#e5e7eb] text-[#6b7280] hover:bg-[#f9fafb]"
                           }`}
                         >
-                          {r === "refund" ? "Refund" : r === "exchange" ? "Exchange" : "Store Credit"}
+                          {r === "refund" ? "Refund" : "Exchange"}
                         </button>
                       ))}
                     </div>

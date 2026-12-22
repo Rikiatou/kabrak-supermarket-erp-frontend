@@ -975,7 +975,6 @@ export default function HistoriquePage() {
                   <div className="grid grid-cols-2 gap-2">
                     {[
                       { value: "refund", label: t.historique.returnResolutionRefund },
-                      { value: "exchange", label: t.historique.returnResolutionExchange },
                     ].map((r) => (
                       <button
                         key={r.value}
@@ -984,6 +983,7 @@ export default function HistoriquePage() {
                       >{r.label}</button>
                     ))}
                   </div>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1.5">Exchange: use the Returns page (till → ⋮ → Returns).</p>
                 </div>
 
                 {/* Refund method (only for refund) */}
