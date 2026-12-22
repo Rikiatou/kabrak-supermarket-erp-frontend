@@ -920,8 +920,15 @@ export const returnsApi = {
       exchangeProductName?: string;
       exchangeTotal?: number;
     }>;
+    exchange?: {
+      items: Array<{ productId: string; quantity: number }>;
+      paymentMethod: string;
+      registerId?: string;
+    };
   }) =>
-    fetchAPI<ApiReturn>(`/returns`, { method: "POST", body: JSON.stringify(data) }),
+    fetchAPI<ApiReturn & { exchangeTransaction?: ApiTransaction | null }>(`/returns`, { method: "POST", body: JSON.stringify(data) }),
+  // Quantités déjà rendues par produit pour une vente
+  returned: (transactionId: string) => fetchAPI<Record<string, number>>(`/returns/transaction/${transactionId}`),
   stats: () => fetchAPI<{ total: number; totalAmount: number; byReason: Record<string, number> }>(`/returns/stats`),
 };
 

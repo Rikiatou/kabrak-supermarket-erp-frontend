@@ -93,6 +93,7 @@ import { productsApi, apiProductToFrontend, invoicesApi, shiftsApi } from "@/lib
 import { useAuth } from "@/lib/auth/context";
 
 import { getEffectivePrice, hasActiveMarkdown, daysToExpiry } from "@/lib/api";
+import { ticketBarcodeHtml } from "@/lib/utils/ticketBarcode";
 
 import type { Product, CartItem } from "@/lib/types";
 
@@ -2043,6 +2044,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
         <p class="center small">Thanks for patronizing us</p>
 
+        ${ticketBarcodeHtml(receipt.id)}
+
         <br/>
 
       </body>
@@ -2272,6 +2275,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
         <p class="center small">Thanks for patronizing us</p>
 
         <p class="center small">(REPRINT)</p>
+
+        ${ticketBarcodeHtml(tx.transactionNumber)}
 
       </body>
 
