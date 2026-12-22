@@ -613,6 +613,7 @@ export function useCreateTransaction() {
       cashGiven?: number;
       change?: number;
       customerId?: string;
+      storeCreditUsed?: number;
       items: Array<{
         productId: string;
         quantity: number;

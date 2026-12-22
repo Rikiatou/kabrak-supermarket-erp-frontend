@@ -5,8 +5,8 @@ import { RotateCcw, Search, ArrowLeft, Trash2, Plus, Minus, ScanLine, X } from "
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/context";
 import { useToast } from "@/components/ui/Toast";
-import { returnsApi, transactionsApi, productsApi, shiftsApi, getEffectivePrice } from "@/lib/api";
-import type { ApiTransaction, ApiProduct } from "@/lib/api";
+import { returnsApi, transactionsApi, productsApi, shiftsApi, customersApi, getEffectivePrice } from "@/lib/api";
+import type { ApiTransaction, ApiProduct, ApiCustomer } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { useBarcodeScanner } from "@/lib/hooks/useBarcodeScanner";
@@ -50,11 +50,17 @@ export default function ReturnsPage() {
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<ApiProduct[]>([]);
   const requestId = useRef(0);
+  // Avoir : la cliente qui reçoit le crédit (celle de la vente, ou cherchée / créée ici)
+  const [creditCustomer, setCreditCustomer] = useState<ApiCustomer | null>(null);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerResults, setCustomerResults] = useState<ApiCustomer[]>([]);
+  const [newCustomer, setNewCustomer] = useState({ firstName: "", lastName: "", phone: "" });
 
   const selectTransaction = useCallback(async (tx: ApiTransaction) => {
     setSelectedTx(tx);
     setNewItems([]);
     setClientName(tx.customer ? `${tx.customer.firstName} ${tx.customer.lastName}` : "");
+    setCreditCustomer(tx.customer || null);
     const byProduct = new Map<string, ReturnLine & { value: number }>();
     for (const item of tx.items || []) {
       const line = byProduct.get(item.productId) || {
@@ -153,6 +159,30 @@ export default function ReturnsPage() {
     return () => clearTimeout(timer);
   }, [productQuery, findProduct]);
 
+  useEffect(() => {
+    const q = customerQuery.trim();
+    if (q.length < 2) return;
+    const timer = setTimeout(() => {
+      customersApi.list(q).then((list) => setCustomerResults(list.slice(0, 8))).catch(() => setCustomerResults([]));
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [customerQuery]);
+
+  const createCreditCustomer = async () => {
+    const { firstName, lastName, phone } = newCustomer;
+    if (!firstName.trim() || !phone.trim()) {
+      toast("Enter at least the first name and phone", "warning");
+      return;
+    }
+    try {
+      const c = await customersApi.create({ firstName: firstName.trim(), lastName: lastName.trim() || "-", phone: phone.trim() });
+      setCreditCustomer(c);
+      setNewCustomer({ firstName: "", lastName: "", phone: "" });
+    } catch (e: unknown) {
+      toast(e instanceof Error && e.message ? e.message : "Could not create the customer", "warning");
+    }
+  };
+
   // Scanner sans champ actif : en échange → nouvel article ; sinon → retrouver la vente
   useBarcodeScanner((code) => {
     if (selectedTx && resolution === "exchange" && !TICKET_RE.test(code)) {
@@ -171,7 +201,8 @@ export default function ReturnsPage() {
   const newTotal = newItems.reduce((s, i) => s + getEffectivePrice(i.product) * i.quantity, 0);
   const isExchange = resolution === "exchange";
   const difference = newTotal - totalRefund;
-  const canSubmit = totalRefund > 0 && !!reason && (!isExchange || newItems.length > 0);
+  const isCredit = resolution === "store_credit";
+  const canSubmit = totalRefund > 0 && !!reason && (!isExchange || newItems.length > 0) && (!isCredit || !!creditCustomer);
 
   const resetForm = () => {
     setSelectedTx(null);
@@ -180,6 +211,9 @@ export default function ReturnsPage() {
     setClientName("");
     setNote("");
     setNewItems([]);
+    setCreditCustomer(null);
+    setCustomerQuery("");
+    setCustomerResults([]);
   };
 
   const handleSubmit = async () => {
@@ -202,6 +236,7 @@ export default function ReturnsPage() {
         resolution,
         note: note || undefined,
         createdBy: user?.id,
+        customerId: isCredit ? creditCustomer?.id : undefined,
         refundMethod: resolution === "refund" ? refundMethod : undefined,
         items: lines.filter((l) => l.quantity > 0).map((l) => ({
           productId: l.productId,
@@ -229,7 +264,14 @@ export default function ReturnsPage() {
           "success"
         );
       } else {
-        toast(resolution === "refund" ? `Return saved · give back ${formatCurrency(totalRefund)}` : "Return saved successfully", "success");
+        toast(
+          resolution === "refund"
+            ? `Return saved · give back ${formatCurrency(totalRefund)}`
+            : isCredit && creditCustomer
+              ? `Store credit of ${formatCurrency(totalRefund)} added to ${creditCustomer.firstName} ${creditCustomer.lastName}`
+              : "Return saved successfully",
+          "success"
+        );
       }
       resetForm();
       loadTransactions(search.trim(), date);
@@ -515,6 +557,54 @@ export default function ReturnsPage() {
                     </div>
                   )}
 
+                  {isCredit && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+                      <p className="text-xs font-semibold text-[#6b7280] uppercase tracking-wide">Store credit goes to</p>
+                      {creditCustomer ? (
+                        <div className="flex items-center justify-between p-2 rounded-lg bg-white">
+                          <div>
+                            <p className="text-sm font-semibold text-[#111827]">{creditCustomer.firstName} {creditCustomer.lastName}</p>
+                            <p className="text-xs text-[#9ca3af]">
+                              {creditCustomer.phone} · current credit {formatCurrency(creditCustomer.storeCredit || 0)} → {formatCurrency((creditCustomer.storeCredit || 0) + totalRefund)}
+                            </p>
+                          </div>
+                          <button onClick={() => setCreditCustomer(null)} className="text-xs font-medium text-orange-600 hover:underline">Change</button>
+                        </div>
+                      ) : (
+                        <>
+                          <input
+                            type="text"
+                            value={customerQuery}
+                            onChange={(e) => {
+                              setCustomerQuery(e.target.value);
+                              if (e.target.value.trim().length < 2) setCustomerResults([]);
+                            }}
+                            placeholder="Search customer by name or phone..."
+                            className="w-full px-3 py-2 border border-[#e5e7eb] rounded-lg text-sm outline-none focus:border-[#f97316] bg-white"
+                          />
+                          {customerResults.map((c) => (
+                            <button
+                              key={c.id}
+                              onClick={() => { setCreditCustomer(c); setCustomerQuery(""); setCustomerResults([]); }}
+                              className="w-full flex justify-between px-3 py-2 text-left text-sm rounded-lg bg-white hover:bg-[#f9fafb]"
+                            >
+                              <span className="truncate">{c.firstName} {c.lastName}</span>
+                              <span className="text-xs text-[#9ca3af] shrink-0 ml-2">{c.phone}</span>
+                            </button>
+                          ))}
+                          <p className="text-xs text-[#6b7280] pt-1">Or new customer:</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            <input value={newCustomer.firstName} onChange={(e) => setNewCustomer({ ...newCustomer, firstName: e.target.value })} placeholder="First name" className="px-2 py-1.5 border border-[#e5e7eb] rounded-lg text-sm bg-white outline-none focus:border-[#f97316]" />
+                            <input value={newCustomer.lastName} onChange={(e) => setNewCustomer({ ...newCustomer, lastName: e.target.value })} placeholder="Last name" className="px-2 py-1.5 border border-[#e5e7eb] rounded-lg text-sm bg-white outline-none focus:border-[#f97316]" />
+                            <input value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} placeholder="Phone" className="px-2 py-1.5 border border-[#e5e7eb] rounded-lg text-sm bg-white outline-none focus:border-[#f97316]" />
+                          </div>
+                          <button onClick={createCreditCustomer} className="text-xs font-semibold text-emerald-700 hover:underline">+ Create customer</button>
+                        </>
+                      )}
+                      <p className="text-[11px] text-[#6b7280]">No money is given back. The customer uses this credit at the till on her next purchase.</p>
+                    </div>
+                  )}
+
                   {(resolution === "refund" || (isExchange && difference !== 0)) && (
                     <div>
                       <label className="text-xs font-semibold text-[#6b7280] uppercase tracking-wide">
@@ -576,7 +666,9 @@ export default function ReturnsPage() {
                       ? "Select at least one item to return"
                       : !reason
                         ? "Enter a return reason to enable validation"
-                        : "Add the new items the customer takes"}
+                        : isCredit
+                          ? "Choose the customer who gets the store credit"
+                          : "Add the new items the customer takes"}
                   </p>
                 )}
                 <Button
@@ -593,7 +685,9 @@ export default function ReturnsPage() {
                         : difference < 0
                           ? `Validate exchange (give back ${formatCurrency(-difference)})`
                           : "Validate exchange"
-                      : `Validate return (${formatCurrency(totalRefund)})`}
+                      : isCredit
+                        ? `Validate store credit (${formatCurrency(totalRefund)})`
+                        : `Validate return (${formatCurrency(totalRefund)})`}
                 </Button>
               </div>
             </>

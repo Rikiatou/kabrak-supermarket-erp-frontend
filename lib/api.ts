@@ -199,6 +199,7 @@ export interface ApiTransaction {
   paymentMethod: string;
   cashGiven?: number;
   change?: number;
+  storeCreditUsed?: number;
   customerId?: string;
   status: string;
   syncStatus: string;
@@ -215,6 +216,7 @@ export interface ApiCustomer {
   lastName: string;
   phone: string;
   email?: string;
+  storeCredit?: number; // Avoir utilisable à la caisse
   points: number;
   totalSpent: number;
   visits?: number;
@@ -920,6 +922,7 @@ export const returnsApi = {
       exchangeProductName?: string;
       exchangeTotal?: number;
     }>;
+    customerId?: string;
     exchange?: {
       items: Array<{ productId: string; quantity: number }>;
       paymentMethod: string;
