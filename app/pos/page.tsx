@@ -88,11 +88,12 @@ import { useBarcodeScanner } from "@/lib/hooks/useBarcodeScanner";
 
 import type { ApiCustomer, ApiTransaction } from "@/lib/api";
 
-import { productsApi, apiProductToFrontend, invoicesApi, shiftsApi } from "@/lib/api";
+import { productsApi, apiProductToFrontend, invoicesApi, shiftsApi, customersApi } from "@/lib/api";
 
 import { useAuth } from "@/lib/auth/context";
 
 import { getEffectivePrice, hasActiveMarkdown, daysToExpiry } from "@/lib/api";
+import { ticketBarcodeHtml } from "@/lib/utils/ticketBarcode";
 
 import type { Product, CartItem } from "@/lib/types";
 
@@ -171,6 +172,8 @@ interface ReceiptData {
   change?: number;
 
   split?: SplitPayment;
+
+  creditUsed?: number;
 
 }
 
@@ -300,6 +303,9 @@ export default function POSPage() {
   const [splitPayment, setSplitPayment] = useState<SplitPayment>({ cash: 0, mobile: 0, card: 0, orange: 0 });
 
   const [selectedCustomer, setSelectedCustomer] = useState<ApiCustomer | null>(null);
+  // Avoir : client pour lequel « utiliser l'avoir » est coché, et solde relu au serveur
+  const [creditFor, setCreditFor] = useState<string | null>(null);
+  const [freshCredit, setFreshCredit] = useState<{ id: string; amount: number } | null>(null);
 
   const [showCustomerSearch, setShowCustomerSearch] = useState(false);
 
@@ -1219,9 +1225,28 @@ export default function POSPage() {
 
   const total = totalBeforeDiscount - discount;
 
+  useEffect(() => {
+    const id = selectedCustomer?.id;
+    if (!id) return;
+    let cancelled = false;
+    customersApi.get(id).then((c) => {
+      if (!cancelled) setFreshCredit({ id, amount: c?.storeCredit || 0 });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectedCustomer?.id]);
+
+  const creditAvailable = selectedCustomer
+    ? (freshCredit?.id === selectedCustomer.id ? freshCredit.amount : selectedCustomer.storeCredit || 0)
+    : 0;
+  // L'avoir paie une partie du total ; le reste est payé normalement (cash, mobile…)
+  const creditUsed = selectedCustomer && creditFor === selectedCustomer.id && isOnline
+    ? Math.max(0, Math.min(creditAvailable, Math.round(total)))
+    : 0;
+  const amountDue = total - creditUsed;
+
   const cashGivenNum = parseFloat(cashGiven.replace(/\s/g, "")) || 0;
 
-  const change = cashGivenNum - total;
+  const change = cashGivenNum - amountDue;
 
 
 
@@ -1333,7 +1358,7 @@ export default function POSPage() {
 
           const canConfirmNow =
 
-            paymentMethod === "cash" ? cashGivenNum >= total :
+            paymentMethod === "cash" ? cashGivenNum >= amountDue :
 
             paymentMethod === "card" ? true :
 
@@ -1341,7 +1366,7 @@ export default function POSPage() {
 
             paymentMethod === "orange" ? true :
 
-            paymentMethod === "split" ? splitTotal >= total :
+            paymentMethod === "split" ? splitTotal >= amountDue :
 
             false;
 
@@ -1673,7 +1698,7 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
     const isSplit = paymentMethod === "split";
 
-    const effectiveCashGiven = isSplit ? splitPayment.cash : paymentMethod === "cash" ? cashGivenNum : total;
+    const effectiveCashGiven = isSplit ? splitPayment.cash : paymentMethod === "cash" ? cashGivenNum : amountDue;
 
     const effectiveChange = isSplit ? 0 : paymentMethod === "cash" ? change : 0;
 
@@ -1720,6 +1745,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
       customerId: selectedCustomer?.id,
 
+      storeCreditUsed: creditUsed || undefined,
+
       items: cart.map((item) => {
 
         const effPrice = (item as any).unitPrice || getEffectivePrice(item.product);
@@ -1760,7 +1787,16 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
         // FIX: Recharger la liste des ventes immédiatement après une vente réussie
         reloadRecentTransactions();
 
+        if (creditUsed > 0 && selectedCustomer) {
+          setFreshCredit({ id: selectedCustomer.id, amount: creditAvailable - creditUsed });
+          setCreditFor(null);
+        }
+
       } catch (err) {
+
+        if (creditUsed > 0) {
+          toast(err instanceof Error && err.message ? err.message : "Store credit error", "warning");
+        }
 
         // Vente échouée (réseau) — pas de stockage pending, le caissier doit réessayer
         setSyncMsg("Vente échouée — réessayez");
@@ -1809,6 +1845,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
       change: isSplit ? 0 : paymentMethod === "cash" ? change : undefined,
 
       split: isSplit ? splitPayment : undefined,
+
+      creditUsed: creditUsed || undefined,
 
     });
 
@@ -2029,7 +2067,9 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
           <tr><td class="total">TOTAL SALE</td><td class="right total">${formatCurrency(receipt.total)}</td></tr>
 
-          <tr><td class="small">PAID ${methodLabel.toUpperCase()}</td><td class="right small">${formatCurrency(receipt.cashGiven ?? receipt.total)}</td></tr>
+          ${receipt.creditUsed ? `<tr><td class="small">STORE CREDIT</td><td class="right small">-${formatCurrency(receipt.creditUsed)}</td></tr>` : ""}
+
+          <tr><td class="small">PAID ${methodLabel.toUpperCase()}</td><td class="right small">${formatCurrency(receipt.cashGiven ?? receipt.total - (receipt.creditUsed || 0))}</td></tr>
 
           ${receipt.change != null && receipt.change > 0 ? `<tr><td class="small">CHANGE</td><td class="right small">${formatCurrency(receipt.change)}</td></tr>` : ""}
 
@@ -2042,6 +2082,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
         <p class="center small" style="margin-top:6px">goods sold are not refundable</p>
 
         <p class="center small">Thanks for patronizing us</p>
+
+        ${ticketBarcodeHtml(receipt.id)}
 
         <br/>
 
@@ -2259,7 +2301,9 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
           <tr><td class="total">TOTAL SALE</td><td class="right total">${tx.total.toLocaleString("fr-CM")}</td></tr>
 
-          <tr><td class="small">PAID ${methodLabel.toUpperCase()}</td><td class="right small">${(tx.cashGiven ?? tx.total).toLocaleString("fr-CM")}</td></tr>
+          ${tx.storeCreditUsed ? `<tr><td class="small">STORE CREDIT</td><td class="right small">-${tx.storeCreditUsed.toLocaleString("fr-CM")}</td></tr>` : ""}
+
+          <tr><td class="small">PAID ${methodLabel.toUpperCase()}</td><td class="right small">${(tx.cashGiven ?? tx.total - (tx.storeCreditUsed || 0)).toLocaleString("fr-CM")}</td></tr>
 
           ${tx.change != null && tx.change > 0 ? `<tr><td class="small">CHANGE</td><td class="right small">${tx.change.toLocaleString("fr-CM")}</td></tr>` : ""}
 
@@ -2272,6 +2316,8 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
         <p class="center small">Thanks for patronizing us</p>
 
         <p class="center small">(REPRINT)</p>
+
+        ${ticketBarcodeHtml(tx.transactionNumber)}
 
       </body>
 
@@ -2465,7 +2511,28 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
             <PaymentPanel
 
-              total={total}
+              total={amountDue}
+              creditBox={selectedCustomer && creditAvailable > 0 ? (
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50 cursor-pointer">
+                  <span className="text-sm text-emerald-800">
+                    <span className="font-semibold block">Use store credit</span>
+                    <span className="text-xs">
+                      {selectedCustomer.firstName} has {formatCurrency(creditAvailable)}
+                      {!isOnline ? " · needs internet" : ""}
+                    </span>
+                  </span>
+                  <span className="flex flex-col items-end gap-1">
+                    <input
+                      type="checkbox"
+                      className="w-5 h-5 accent-emerald-600"
+                      disabled={!isOnline}
+                      checked={creditUsed > 0}
+                      onChange={(e) => setCreditFor(e.target.checked ? selectedCustomer.id : null)}
+                    />
+                    {creditUsed > 0 && <span className="text-xs font-bold text-emerald-700 tabular-nums">−{formatCurrency(creditUsed)}</span>}
+                  </span>
+                </label>
+              ) : undefined}
 
               subtotal={subtotal}
 
@@ -2495,7 +2562,7 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
               canConfirm={
 
-                (paymentMethod === "cash" && cashGivenNum >= total) ||
+                (paymentMethod === "cash" && cashGivenNum >= amountDue) ||
 
                 paymentMethod === "card" ||
 
@@ -2503,7 +2570,7 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
                 paymentMethod === "orange" ||
 
-                (paymentMethod === "split" && splitPayment.cash + splitPayment.mobile + splitPayment.card + splitPayment.orange >= total)
+                (paymentMethod === "split" && splitPayment.cash + splitPayment.mobile + splitPayment.card + splitPayment.orange >= amountDue)
 
               }
 
@@ -4025,7 +4092,10 @@ function CustomerSearchModal({
 
               </p>
 
-              <p className="text-xs text-emerald-600">{selected.phone} · {selected.points} points</p>
+              <p className="text-xs text-emerald-600">
+                {selected.phone} · {selected.points} points
+                {(selected.storeCredit || 0) > 0 && <> · store credit {formatCurrency(selected.storeCredit || 0)}</>}
+              </p>
 
             </div>
 
@@ -4369,6 +4439,8 @@ interface PaymentPanelProps {
 
   creating: boolean;
 
+  creditBox?: React.ReactNode;
+
 }
 
 
@@ -4406,6 +4478,8 @@ function PaymentPanel({
   canConfirm,
 
   creating,
+
+  creditBox,
 
 }: PaymentPanelProps) {
 
@@ -4460,6 +4534,8 @@ function PaymentPanel({
           <p className="text-3xl font-bold tabular-nums">{formatCurrency(total)}</p>
 
         </div>
+
+        {creditBox}
 
 
 
@@ -4957,6 +5033,12 @@ function ReceiptPanel({
             <span className="tabular-nums">{formatCurrency(receipt.total)}</span>
 
           </div>
+          {!!receipt.creditUsed && (
+            <div className="flex justify-between text-emerald-700">
+              <span>Store credit</span>
+              <span className="tabular-nums">−{formatCurrency(receipt.creditUsed)}</span>
+            </div>
+          )}
 
           <div className="border-t border-dashed border-slate-300 my-2" />
 

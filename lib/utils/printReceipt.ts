@@ -2,6 +2,7 @@ import type { ApiTransaction } from "@/lib/api";
 import { STORE_INFO, getStoreInfo } from "@/app/pos/store-info";
 import type { ClientConfig } from "@/lib/license/types";
 import { formatCurrency } from "@/lib/utils";
+import { ticketBarcodeHtml } from "@/lib/utils/ticketBarcode";
 
 /**
  * Réimprimer un ticket de vente à partir d'une transaction existante.
@@ -12,6 +13,7 @@ export function reprintTicket(
   options?: {
     config?: ClientConfig | null;
     cashierName?: string;
+    label?: string;
   }
 ) {
   const storeInfo = getStoreInfo(options?.config ?? null);
@@ -107,13 +109,15 @@ export function reprintTicket(
       <div class="dashed"></div>
       <table>
         <tr><td class="total">TOTAL SALE</td><td class="right total">${tx.total.toLocaleString("fr-CM")}</td></tr>
-        <tr><td class="small">PAID ${methodLabel}</td><td class="right small">${(tx.cashGiven ?? tx.total).toLocaleString("fr-CM")}</td></tr>
+        ${tx.storeCreditUsed ? `<tr><td class="small">STORE CREDIT</td><td class="right small">-${tx.storeCreditUsed.toLocaleString("fr-CM")}</td></tr>` : ""}
+        <tr><td class="small">PAID ${methodLabel}</td><td class="right small">${(tx.cashGiven ?? tx.total - (tx.storeCreditUsed || 0)).toLocaleString("fr-CM")}</td></tr>
         ${tx.change != null && tx.change > 0 ? `<tr><td class="small">CHANGE</td><td class="right small">${tx.change.toLocaleString("fr-CM")}</td></tr>` : ""}
       </table>
       <div class="dashed"></div>
       <p class="center small" style="margin-top:3px">goods sold are not refundable</p>
       <p class="center small">Thanks for patronizing us</p>
-      <p class="center xsmall">(REPRINT)</p>
+      <p class="center xsmall">${options?.label ?? "(REPRINT)"}</p>
+      ${ticketBarcodeHtml(tx.transactionNumber)}
       <p class="center xsmall">KABRAK ERP</p>
       <br/>
     </body>

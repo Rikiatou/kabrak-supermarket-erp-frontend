@@ -199,6 +199,7 @@ export interface ApiTransaction {
   paymentMethod: string;
   cashGiven?: number;
   change?: number;
+  storeCreditUsed?: number;
   customerId?: string;
   status: string;
   syncStatus: string;
@@ -215,6 +216,7 @@ export interface ApiCustomer {
   lastName: string;
   phone: string;
   email?: string;
+  storeCredit?: number; // Avoir utilisable à la caisse
   points: number;
   totalSpent: number;
   visits?: number;
@@ -920,8 +922,16 @@ export const returnsApi = {
       exchangeProductName?: string;
       exchangeTotal?: number;
     }>;
+    customerId?: string;
+    exchange?: {
+      items: Array<{ productId: string; quantity: number }>;
+      paymentMethod: string;
+      registerId?: string;
+    };
   }) =>
-    fetchAPI<ApiReturn>(`/returns`, { method: "POST", body: JSON.stringify(data) }),
+    fetchAPI<ApiReturn & { exchangeTransaction?: ApiTransaction | null }>(`/returns`, { method: "POST", body: JSON.stringify(data) }),
+  // Quantités déjà rendues par produit pour une vente
+  returned: (transactionId: string) => fetchAPI<Record<string, number>>(`/returns/transaction/${transactionId}`),
   stats: () => fetchAPI<{ total: number; totalAmount: number; byReason: Record<string, number> }>(`/returns/stats`),
 };
 
