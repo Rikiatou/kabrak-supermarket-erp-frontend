@@ -73,7 +73,7 @@ export function reprintTicket(
       <style>
         @page { size: 80mm 297mm; margin: 0; }
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; margin: 0; padding: 0; box-sizing: border-box; }
-        html, body { width: 76mm; max-width: 76mm; min-width: 76mm; margin: 0 auto; padding: 0; overflow: hidden; background: #fff; }
+        html, body { width: 70mm; max-width: 70mm; margin: 0; padding: 0; background: #fff; }
         body { padding: 2mm 2mm 4mm; font-family: 'Courier New', monospace; color: #000; font-size: 14px; line-height: 1.5; font-weight: bold; }
         h1 { font-size: 17px; text-align: center; margin: 0; font-weight: bold; letter-spacing: 0.5px; }
         .center { text-align: center; }
@@ -88,7 +88,7 @@ export function reprintTicket(
         .item-name { font-size: 13px; font-weight: bold; white-space: normal; word-wrap: break-word; }
         .item-detail { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media print {
-          html, body { width: 76mm; max-width: 76mm; min-width: 76mm; padding: 2mm 2mm 4mm; overflow: hidden; background: #fff; }
+          html, body { width: 70mm; max-width: 70mm; padding: 2mm 2mm 4mm; overflow: hidden; background: #fff; }
           * { page-break-inside: avoid; break-inside: avoid; }
         }
       </style>
