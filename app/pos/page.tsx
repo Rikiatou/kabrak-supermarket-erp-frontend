@@ -2159,25 +2159,16 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
 
     const printItemsHtml = (tx.items || [])
-
       .map((item) => {
-
         const unitPrice = item.unitPrice;
-
         return `<tr>
-
-          <td style="font-size:14px;vertical-align:top">${item.product?.name || "Product"}</td>
-
-          <td style="text-align:center;font-size:14px;vertical-align:top">${item.quantity}</td>
-
-          <td style="text-align:right;font-size:14px;vertical-align:top">${formatCurrency(unitPrice)}</td>
-
-          <td style="text-align:right;font-size:14px;vertical-align:top">${formatCurrency(unitPrice * item.quantity)}</td>
-
+          <td colspan="2" style="font-size:13px;padding-top:3px;font-weight:bold">${item.product?.barcode || ""} ${item.product?.name || "Product"}</td>
+        </tr>
+        <tr>
+          <td style="font-size:13px;padding-left:4px;width:60%">${item.quantity}.00 @ ${unitPrice.toLocaleString("fr-CM")}</td>
+          <td style="font-size:13px;text-align:right;font-weight:bold;width:40%;white-space:nowrap">${(unitPrice * item.quantity).toLocaleString("fr-CM")}</td>
         </tr>`;
-
       })
-
       .join("");
 
 
@@ -2196,7 +2187,7 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-          html, body { width: 76mm; max-width: 76mm; min-width: 76mm; margin: 0 auto; padding: 0; overflow: hidden; background: #fff; }
+          html, body { width: 70mm; max-width: 70mm; margin: 0; padding: 0; background: #fff; }
 
           body { padding: 2mm 2mm 4mm; font-family: 'Courier New', monospace; color: #000; font-size: 16px; line-height: 1.5; font-weight: bold; }
 
@@ -2218,7 +2209,7 @@ ${r.paidInFull ? '<div class="center bold lg">PAID IN FULL</div>' : ""}
 
           @media print {
 
-            html, body { width: 76mm; max-width: 76mm; min-width: 76mm; padding: 2mm 2mm 4mm; overflow: hidden; background: #fff; }
+            html, body { width: 70mm; max-width: 70mm; padding: 2mm 2mm 4mm; overflow: hidden; background: #fff; }
 
             * { page-break-inside: avoid; break-inside: avoid; }
 
