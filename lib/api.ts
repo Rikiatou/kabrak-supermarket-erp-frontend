@@ -831,7 +831,7 @@ export const customersApi = {
 // ========================================
 export const reportsApi = {
   sales: (startDate: string, endDate: string) =>
-    fetchAPI<{ totalRevenue: number; transactionCount: number; transactionsCount: number; totalSubtotal?: number; totalDiscount?: number; totalTax?: number; avgBasket: number; byDay: Array<{ date: string; revenue: number; transactions: number }>; transactions?: any[]; byProduct?: any[] }>(`/reports/sales?startDate=${startDate}&endDate=${endDate}`),
+    fetchAPI<{ totalRevenue: number; grossRevenue?: number; returnsTotal?: number; transactionCount: number; transactionsCount: number; totalSubtotal?: number; totalDiscount?: number; totalTax?: number; avgBasket: number; byDay: Array<{ date: string; revenue: number; transactions: number }>; transactions?: any[]; byProduct?: any[] }>(`/reports/sales?startDate=${startDate}&endDate=${endDate}`),
   salesByCategory: (startDate: string, endDate: string) =>
     fetchAPI<Array<{ category: string; revenue: number; quantity: number }>>(`/reports/sales/by-category?startDate=${startDate}&endDate=${endDate}`),
   salesByEmployee: (startDate: string, endDate: string) =>

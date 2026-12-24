@@ -219,7 +219,9 @@ export default function RapportsPage() {
       value: formatCurrency(sales.totalRevenue),
       icon: DollarSign,
       delta: +8.4,
-      sublabel: `${startDate} → ${endDate}`,
+      sublabel: (salesReport?.returnsTotal ?? 0) > 0
+        ? `${formatCurrency(salesReport?.grossRevenue ?? 0)} sales − ${formatCurrency(salesReport?.returnsTotal ?? 0)} returns`
+        : `${startDate} → ${endDate}`,
     },
     {
       label: t.rapports.transactions || "Transactions",
